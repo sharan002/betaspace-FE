@@ -201,7 +201,7 @@ const LeadAssistantChatbot: React.FC<LeadAssistantChatbotProps> = ({ leads, open
                 <Icons.Bot className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold">Minmini Assistant AI</h3>
+                <h3 className="font-bold">Beta Assistant AI</h3>
                 <p className="text-xs opacity-80">Ask anything about your leads</p>
               </div>
             </div>

@@ -78,7 +78,7 @@ const DailyReminderGate: React.FC<DailyReminderGateProps> = ({ isAuthenticated }
     };
 
     try {
-      const res = await fetch('https://ask4people.in/api/login-log', {
+      const res = await fetch('https://betaspace.botkovai.in/betaapi/login-log', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -158,7 +158,7 @@ const DailyReminderGate: React.FC<DailyReminderGateProps> = ({ isAuthenticated }
           </p>
         </div>
         <div className="p-8 text-center space-y-6">
-          <p className="text-lg font-semibold text-slate-800">Whether you have sent a message to Minmini?</p>
+          <p className="text-lg font-semibold text-slate-800">Whether you have sent a message to BetaSpace Assitant?</p>
           <button
             onClick={handleAcknowledge}
             className="w-full bg-blue-600 text-white py-3 rounded-xl font-bold text-lg hover:bg-blue-700"
