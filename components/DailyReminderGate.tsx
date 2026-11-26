@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Icons } from './Icons';
 
 interface DailyReminderGateProps {
   isAuthenticated: boolean;
@@ -149,21 +150,42 @@ const DailyReminderGate: React.FC<DailyReminderGateProps> = ({ isAuthenticated }
   if (!isAuthenticated || isAcknowledged) return null;
 
   return (
-    <div className="fixed inset-0 z-[20000] bg-slate-900 flex items-center justify-center p-4">
-      <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden">
-        <div className="p-8 bg-blue-600 text-white text-center">
-          <h1 className="text-2xl font-bold">Daily Reminder</h1>
-          <p className="text-blue-100 text-sm mt-1">
-            Good Morning {username}, Please confirm before opening your dashboard.
-          </p>
-        </div>
-        <div className="p-8 text-center space-y-6">
-          <p className="text-lg font-semibold text-slate-800">Whether you have sent a message to BetaSpace Assitant?</p>
+    <div className="fixed inset-0 z-[20000] bg-[#f1f5f9]/90 dark:bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-[0_24px_64px_-15px_rgba(15,23,42,0.12)] overflow-hidden">
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#1d4ed8] via-[#2563eb] to-[#0ea5e9]" />
+        <div className="p-6 sm:p-7 space-y-6">
+          <div className="flex items-start gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-100 dark:border-blue-900/60 flex items-center justify-center shrink-0">
+              <Icons.Bell className="w-5 h-5 text-[#2563eb] dark:text-blue-400" />
+            </div>
+            <div>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-50 dark:bg-blue-950/60 text-[#2563eb] dark:text-blue-300 mb-1">
+                Daily Check-in
+              </span>
+              <h1 className="text-lg font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
+                Daily Reminder
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                Good Morning <span className="font-semibold text-slate-700 dark:text-slate-200">{username}</span>, please confirm before opening your dashboard.
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 p-4 flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-[#ecfdf5] dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/60 flex items-center justify-center shrink-0">
+              <Icons.WhatsApp className="w-4 h-4 text-[#25D366]" />
+            </div>
+            <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-snug">
+              Whether you have sent a message to BetaSpace Assistant?
+            </p>
+          </div>
+
           <button
             onClick={handleAcknowledge}
-            className="w-full bg-blue-600 text-white py-3 rounded-xl font-bold text-lg hover:bg-blue-700"
+            className="w-full inline-flex items-center justify-center gap-2 bg-[#2563eb] hover:bg-[#1d4ed8] active:bg-[#1e40af] text-white py-2.5 px-4 rounded-xl font-bold text-sm shadow-sm hover:shadow transition-all cursor-pointer"
           >
-            Yes
+            <Icons.CheckCircle className="w-4 h-4" />
+            <span>Yes, Continue to Dashboard</span>
           </button>
         </div>
       </div>

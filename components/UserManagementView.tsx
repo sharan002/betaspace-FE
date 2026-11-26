@@ -13,7 +13,7 @@ interface StaffUser {
 
 const ROLE_STYLES: Record<string, string> = {
   admin: 'bg-purple-100 text-purple-700',
-  user: 'bg-blue-100 text-blue-700',
+  user: 'bg-[#433bca]/10 text-[#433bca] border border-[#433bca]/20',
   cert: 'bg-emerald-100 text-emerald-700',
   hr: 'bg-pink-100 text-pink-700',
 };
@@ -58,10 +58,18 @@ const UserFormModal = ({
   return (
     <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-        <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-          <h2 className="text-lg font-black text-slate-800">{isEdit ? 'Edit User' : 'Add New User'}</h2>
-          <button onClick={onClose} disabled={isSaving} className="p-2 hover:bg-slate-100 rounded-full">
-            <Icons.X className="w-5 h-5 text-slate-500" />
+        <div className="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-[#433bca] text-white flex items-center justify-center font-bold text-base shadow-xs shrink-0">
+              {form.username ? form.username.charAt(0).toUpperCase() : <Icons.User className="w-5 h-5" />}
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-800">{isEdit ? 'Edit User' : 'Add New User'}</h2>
+              <p className="text-xs text-slate-400 font-medium">{isEdit ? 'Update staff profile & permissions' : 'Create new staff credentials'}</p>
+            </div>
+          </div>
+          <button onClick={onClose} disabled={isSaving} className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors">
+            <Icons.X className="w-5 h-5" />
           </button>
         </div>
 
@@ -78,7 +86,7 @@ const UserFormModal = ({
               type="text"
               value={form.username}
               onChange={(e) => setForm(f => ({ ...f, username: e.target.value }))}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#433bca] focus:border-[#433bca]"
               placeholder="e.g. Abhi"
             />
           </div>
@@ -89,7 +97,7 @@ const UserFormModal = ({
               type="email"
               value={form.useremail}
               onChange={(e) => setForm(f => ({ ...f, useremail: e.target.value }))}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#433bca] focus:border-[#433bca]"
               placeholder="e.g. user@example.com"
             />
           </div>
@@ -100,7 +108,7 @@ const UserFormModal = ({
               type="text"
               value={form.userNumber}
               onChange={(e) => setForm(f => ({ ...f, userNumber: e.target.value }))}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#433bca] focus:border-[#433bca]"
               placeholder="e.g. 919025620238"
             />
           </div>
@@ -113,7 +121,7 @@ const UserFormModal = ({
               type="password"
               value={form.password}
               onChange={(e) => setForm(f => ({ ...f, password: e.target.value }))}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#433bca] focus:border-[#433bca]"
               placeholder={isEdit ? 'Leave blank to keep unchanged' : 'Enter password'}
             />
           </div>
@@ -123,7 +131,7 @@ const UserFormModal = ({
             <select
               value={form.role}
               onChange={(e) => setForm(f => ({ ...f, role: e.target.value as StaffUser['role'] }))}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#433bca] focus:border-[#433bca]"
             >
               <option value="user">User</option>
               <option value="admin">Admin</option>
@@ -144,7 +152,7 @@ const UserFormModal = ({
           <button
             onClick={() => onSave(form)}
             disabled={isSaving || !form.username.trim() || !form.useremail.trim() || !form.userNumber.trim() || (!isEdit && !form.password.trim())}
-            className="inline-flex items-center gap-2 px-5 py-2 bg-blue-600 text-white font-black rounded-lg hover:bg-blue-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md"
+            className="inline-flex items-center gap-2 px-5 py-2 bg-[#433bca] text-white font-bold rounded-xl hover:bg-[#3730a3] transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md active:scale-95"
           >
             {isSaving && <Icons.RefreshCcw className="w-4 h-4 animate-spin" />}
             {isEdit ? 'Save Changes' : 'Create User'}
@@ -249,12 +257,12 @@ const UserManagementView: React.FC = () => {
       <div className="max-w-5xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-xl font-black text-slate-800">User Management</h1>
+            <h1 className="text-xl font-bold text-slate-800">User Management</h1>
             <p className="text-sm text-slate-500 mt-0.5">{staff.length} user{staff.length !== 1 ? 's' : ''} in the system</p>
           </div>
           <button
             onClick={openAdd}
-            className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg font-bold text-sm hover:shadow-lg active:scale-95 transition-all"
+            className="flex items-center gap-2 bg-[#433bca] text-white px-4 py-2 rounded-xl font-bold text-sm hover:bg-[#3730a3] hover:shadow-lg active:scale-95 transition-all shadow-md"
           >
             <Icons.Plus className="w-4 h-4" />
             Add User
@@ -263,7 +271,7 @@ const UserManagementView: React.FC = () => {
 
         {loading ? (
           <div className="flex items-center justify-center py-20">
-            <div className="w-8 h-8 border-4 border-blue-600/20 border-t-blue-600 rounded-full animate-spin" />
+            <div className="w-8 h-8 border-4 border-[#433bca]/20 border-t-[#433bca] rounded-full animate-spin" />
           </div>
         ) : staff.length === 0 ? (
           <div className="text-center py-20 text-slate-400 italic">No users found</div>
@@ -273,11 +281,11 @@ const UserManagementView: React.FC = () => {
               <table className="w-full min-w-[640px]">
                 <thead className="bg-slate-50 border-b border-slate-200">
                   <tr>
-                    <th className="px-6 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-widest text-left">User</th>
-                    <th className="px-6 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-widest text-left hidden sm:table-cell">Email</th>
-                    <th className="px-6 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-widest text-left hidden md:table-cell">Phone</th>
-                    <th className="px-6 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-widest text-left">Role</th>
-                    <th className="px-6 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-widest text-right">Actions</th>
+                    <th className="px-6 py-3 text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-widest text-left">User</th>
+                    <th className="px-6 py-3 text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-widest text-left hidden sm:table-cell">Email</th>
+                    <th className="px-6 py-3 text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-widest text-left hidden md:table-cell">Phone</th>
+                    <th className="px-6 py-3 text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-widest text-left">Role</th>
+                    <th className="px-6 py-3 text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-widest text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -285,7 +293,7 @@ const UserManagementView: React.FC = () => {
                     <tr key={u._id} className="hover:bg-slate-50 transition-colors">
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-black text-slate-600 uppercase shrink-0">
+                          <div className="w-9 h-9 rounded-full bg-[#433bca] text-white flex items-center justify-center text-xs font-bold uppercase shrink-0 shadow-2xs">
                             {u.username.charAt(0)}
                           </div>
                           <span className="font-semibold text-slate-800 text-sm">{u.username}</span>
@@ -294,7 +302,7 @@ const UserManagementView: React.FC = () => {
                       <td className="px-6 py-4 text-sm text-slate-600 hidden sm:table-cell">{u.useremail}</td>
                       <td className="px-6 py-4 text-sm text-slate-600 hidden md:table-cell">{u.userNumber}</td>
                       <td className="px-6 py-4">
-                        <span className={`px-2.5 py-1 rounded-full text-[11px] font-black uppercase ${ROLE_STYLES[u.role] || 'bg-slate-100 text-slate-600'}`}>
+                        <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase ${ROLE_STYLES[u.role] || 'bg-slate-100 text-slate-600'}`}>
                           {u.role}
                         </span>
                       </td>
@@ -320,7 +328,7 @@ const UserManagementView: React.FC = () => {
                           <div className="flex items-center justify-end gap-2">
                             <button
                               onClick={() => openEdit(u)}
-                              className="p-2 hover:bg-blue-50 text-blue-600 rounded-lg transition-colors"
+                              className="p-2 hover:bg-[#433bca]/10 text-[#433bca] rounded-lg transition-colors"
                               title="Edit user"
                             >
                               <Icons.Edit className="w-4 h-4" />
