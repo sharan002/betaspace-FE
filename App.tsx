@@ -186,7 +186,7 @@ const App: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [currentView, setCurrentView] = useState<View>(() => {
     const saved = localStorage.getItem('crm_view') as View;
-    const valid: View[] = ['dashboard', 'leads', 'transferred', 'reminders', 'converted', 'not-interested', 'daily-report', 'weekly-ai-report', 'notes', 'user-management', 'group-chat', 'release-notes', 'google-analytics', 'bulk-msg', 'whatsapp-manager', 'ctwa-ads', 'hr-portal', 'review-meeting', 'sales-training', 'cowork'];
+    const valid: View[] = ['dashboard', 'leads', 'transferred', 'reminders', 'converted', 'not-interested', 'daily-report', 'weekly-ai-report', 'notes', 'user-management', 'group-chat', 'release-notes', 'google-analytics', 'bulk-msg', 'whatsapp-manager', /* 'ctwa-ads' (Meta Ads Manager hidden — re-add to restore), */ 'hr-portal', 'review-meeting', 'sales-training', 'cowork'];
     return valid.includes(saved) ? saved : 'dashboard';
   });
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -1443,6 +1443,7 @@ const App: React.FC = () => {
                     {!isSidebarCollapsed && <span className="truncate">WhatsApp Manager</span>}
                   </button>
 
+                  {/* Meta Ads Manager — temporarily hidden from Connected Apps. Uncomment to restore.
                   <button
                     onClick={() => { setCurrentView('ctwa-ads'); setIsMobileMenuOpen(false); }}
                     title={isSidebarCollapsed ? 'Meta Ads Manager' : undefined}
@@ -1455,6 +1456,7 @@ const App: React.FC = () => {
                     <Icons.Meta className="w-4 h-4 flex-shrink-0 text-[#0081FB]" />
                     {!isSidebarCollapsed && <span className="truncate">Meta Ads Manager</span>}
                   </button>
+                  */}
                 </div>
               )}
             </div>
