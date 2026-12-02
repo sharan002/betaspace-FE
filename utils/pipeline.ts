@@ -10,6 +10,7 @@ export const PIPELINE_STAGES = [
   'Converted',
   'Not Interested',
   'On Hold',
+  'Job',
   'Not Reachable',
 ] as const;
 
