@@ -67,6 +67,44 @@ function parseContactsFromWorkbook(buf: ArrayBuffer): ParsedContact[] {
   return contacts;
 }
 
+// Matches the backend's cleanIndianMobileNumber so duplicates are dropped before chunking.
+function normalizeNumber(digits: string): string {
+  if (digits.length === 10) return '91' + digits;
+  if (digits.length === 11 && digits.startsWith('0')) return '91' + digits.slice(1);
+  return digits;
+}
+
+function dedupeContacts(list: ParsedContact[]): ParsedContact[] {
+  const seen = new Set<string>();
+  const out: ParsedContact[] = [];
+  for (const c of list) {
+    const key = normalizeNumber(c.userNumber);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(c);
+  }
+  return out;
+}
+
+// Contacts per request: keeps each request short so large uploads don't hit
+// gateway/proxy timeouts, and lets the UI show real progress.
+const SEND_CHUNK_SIZE = 25;
+
+interface SendProgress {
+  processed: number;
+  total: number;
+}
+
+interface SendResult {
+  campaignName: string;
+  total: number;
+  sent: number;
+  failed: number;
+  skippedExisting: number;
+  failures: { userNumber: string; error: string }[];
+  aborted?: string;
+}
+
 function formatDate(v: string | { $date: string } | undefined | null) {
   if (!v) return '-';
   const raw = typeof v === 'string' ? v : v.$date;
@@ -80,6 +118,8 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
   const [message, setMessage] = useState('');
   const [campaignNames, setCampaignNames] = useState<string[]>([]);
   const [isSending, setIsSending] = useState(false);
+  const [progress, setProgress] = useState<SendProgress | null>(null);
+  const [sendResult, setSendResult] = useState<SendResult | null>(null);
   const [tempLeads, setTempLeads] = useState<TempLead[]>([]);
   const [isLoadingProspects, setIsLoadingProspects] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -127,14 +167,30 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
     loadProspects();
   }, []);
 
+  // Warn before closing / reloading the tab while a campaign is still sending.
+  useEffect(() => {
+    if (!isSending) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isSending]);
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
       const buf = await file.arrayBuffer();
-      const parsed = parseContactsFromWorkbook(buf);
+      const parsed = dedupeContacts(parseContactsFromWorkbook(buf));
+      if (!parsed.length) {
+        alert('No phone numbers found in that file. Make sure it has a "Phone" / "Number" column.');
+        return;
+      }
       setContacts(parsed);
       setFileName(file.name);
+      setSendResult(null);
     } catch (err) {
       console.error('Failed to parse Excel file', err);
       alert('Could not read that file. Please upload a valid .xlsx, .xls or .csv file.');
@@ -154,34 +210,62 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
       alert('Please fill in every template variable before sending.');
       return;
     }
+    const name = campaignName.trim();
+    const text = message.trim();
+    const template = selectedTemplate
+      ? { templateName: selectedTemplate.name, templateLanguage: selectedTemplate.language, bodyParams: templateValues }
+      : undefined;
+
+    const totals: SendResult = { campaignName: name, total: contacts.length, sent: 0, failed: 0, skippedExisting: 0, failures: [] };
     setIsSending(true);
+    setSendResult(null);
+    setProgress({ processed: 0, total: contacts.length });
+
     try {
-      const result = await apiService.sendBulkCampaign(
-        contacts,
-        message.trim(),
-        campaignName.trim(),
-        selectedTemplate
-          ? { templateName: selectedTemplate.name, templateLanguage: selectedTemplate.language, bodyParams: templateValues }
-          : undefined
-      );
-      alert(
-        `Campaign "${campaignName.trim()}"\n\n` +
-        `Sent: ${result.sent}\nFailed: ${result.failed}\nSkipped (already a lead): ${result.skippedExisting}\nTotal uploaded: ${result.total}`
-      );
-      clearUpload();
-      setMessage('');
-      setSelectedTemplateId('');
-      setTemplateValues([]);
-      setCampaignName('');
+      for (let i = 0; i < contacts.length; i += SEND_CHUNK_SIZE) {
+        const chunk = contacts.slice(i, i + SEND_CHUNK_SIZE);
+        try {
+          const result = await apiService.sendBulkCampaign(chunk, text, name, template);
+          totals.sent += result.sent;
+          totals.failed += result.failed;
+          totals.skippedExisting += result.skippedExisting;
+          totals.failures.push(...result.failures);
+        } catch (err) {
+          console.error('Bulk campaign chunk failed', err);
+          // Stop here: the remaining contacts were never attempted.
+          totals.aborted = `${err instanceof Error ? err.message : 'Request failed'} — ${contacts.length - i} contact(s) were not sent.`;
+          break;
+        }
+        setProgress({ processed: Math.min(i + chunk.length, contacts.length), total: contacts.length });
+      }
+
+      setSendResult({ ...totals });
+      // Keep the form filled when nothing went out, so the user can fix and retry.
+      if (totals.sent > 0 || totals.skippedExisting > 0) {
+        clearUpload();
+        setMessage('');
+        setSelectedTemplateId('');
+        setTemplateValues([]);
+        setCampaignName('');
+      }
       apiService.getCampaignNames().then(setCampaignNames);
       loadProspects();
-    } catch (err) {
-      console.error('Bulk campaign send failed', err);
-      alert('Failed to send bulk campaign. Please try again.');
     } finally {
       setIsSending(false);
+      setProgress(null);
     }
   };
+
+  // Unique failure reasons with how many contacts hit each one.
+  const failureReasons = sendResult
+    ? Object.entries(
+        sendResult.failures.reduce<Record<string, number>>((acc, f) => {
+          acc[f.error] = (acc[f.error] || 0) + 1;
+          return acc;
+        }, {})
+      )
+    : [];
+  const progressPct = progress && progress.total ? Math.round((progress.processed / progress.total) * 100) : 0;
 
   return (
     <div className={embedded ? 'text-slate-700 flex flex-col' : 'flex-1 min-h-0 min-w-0 overflow-y-auto p-3 sm:p-6 text-slate-700 flex flex-col'}>
@@ -210,7 +294,8 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
             <div className="pt-2 flex items-center gap-3 flex-wrap">
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#f0fdf4] dark:bg-green-950/40 hover:bg-green-100 dark:hover:bg-green-900/60 text-[#15803d] dark:text-green-300 font-bold text-xs rounded-xl border border-green-200/80 dark:border-green-800/80 transition-all shadow-2xs cursor-pointer"
+                disabled={isSending}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#f0fdf4] dark:bg-green-950/40 hover:bg-green-100 dark:hover:bg-green-900/60 text-[#15803d] dark:text-green-300 font-bold text-xs rounded-xl border border-green-200/80 dark:border-green-800/80 transition-all shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Icons.Upload className="w-4 h-4 text-[#15803d] dark:text-green-300" />
                 <span>Choose File</span>
@@ -220,7 +305,7 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
                   <Icons.FileText className="w-4 h-4 text-[#25D366]" />
                   <span className="font-semibold">{fileName}</span>
                   <span className="text-[#15803d]/70 dark:text-green-400/70">({contacts.length} contact{contacts.length === 1 ? '' : 's'})</span>
-                  <button onClick={clearUpload} className="text-slate-400 hover:text-red-500 ml-1 cursor-pointer"><Icons.X className="w-4 h-4" /></button>
+                  <button onClick={clearUpload} disabled={isSending} className="text-slate-400 hover:text-red-500 ml-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"><Icons.X className="w-4 h-4" /></button>
                 </div>
               )}
             </div>
@@ -281,7 +366,7 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
                     disabled={isSending}
                     className="px-2.5 py-1 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-[#25D366]/30"
                   >
-                    <option value="">Default message (enquiry)</option>
+                    <option value="">Default message</option>
                     {templates.map(t => {
                       const reason = templateUnsupportedReason(t);
                       return (
@@ -318,7 +403,7 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
             <textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Enter your campaign message here..."
+              placeholder="Enter your campaign message here... (type {{name}} to insert each contact's name)"
               disabled={isSending || !!selectedTemplate}
               readOnly={!!selectedTemplate}
               className="w-full max-w-xl h-32 p-3 sm:p-4 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-[#25D366]/30 focus:border-[#25D366] transition-all resize-none disabled:bg-slate-50"
@@ -339,8 +424,89 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
               ) : (
                 <Icons.Send className="w-4 h-4 text-current" />
               )}
-              <span>{isSending ? 'Sending...' : `Send to ${contacts.length} Contact${contacts.length === 1 ? '' : 's'}`}</span>
+              <span>
+                {isSending
+                  ? `Sending... ${progress ? `${progress.processed}/${progress.total}` : ''}`
+                  : `Send to ${contacts.length} Contact${contacts.length === 1 ? '' : 's'}`}
+              </span>
             </button>
+
+            {isSending && progress && (
+              <div className="mt-4 max-w-xl space-y-1.5" role="status" aria-live="polite">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+                  <span>Sending campaign — please keep this page open</span>
+                  <span className="text-[#15803d]">{progressPct}%</span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#16a34a] transition-all duration-500"
+                    style={{ width: `${Math.max(progressPct, 3)}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  {progress.processed} of {progress.total} contacts processed
+                </p>
+              </div>
+            )}
+
+            {sendResult && !isSending && (
+              <div
+                className={`mt-4 max-w-xl rounded-2xl border p-4 space-y-3 ${
+                  sendResult.sent > 0 && !sendResult.failed && !sendResult.aborted
+                    ? 'border-green-200 bg-[#f0fdf4] dark:bg-green-950/30 dark:border-green-800'
+                    : sendResult.sent > 0
+                      ? 'border-amber-200 bg-amber-50'
+                      : 'border-red-200 bg-red-50'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    {sendResult.sent > 0 && !sendResult.failed && !sendResult.aborted ? (
+                      <Icons.CheckCircle className="w-5 h-5 text-[#16a34a] shrink-0" />
+                    ) : (
+                      <Icons.AlertCircle className={`w-5 h-5 shrink-0 ${sendResult.sent > 0 ? 'text-amber-500' : 'text-red-500'}`} />
+                    )}
+                    <h4 className="text-sm font-bold text-slate-800">Campaign "{sendResult.campaignName}"</h4>
+                  </div>
+                  <button onClick={() => setSendResult(null)} className="text-slate-400 hover:text-slate-600 cursor-pointer" title="Dismiss">
+                    <Icons.X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                  {[
+                    { label: 'Sent', value: sendResult.sent, cls: 'text-[#15803d]' },
+                    { label: 'Failed', value: sendResult.failed, cls: 'text-red-600' },
+                    { label: 'Already leads', value: sendResult.skippedExisting, cls: 'text-slate-600' },
+                    { label: 'Uploaded', value: sendResult.total, cls: 'text-slate-800' },
+                  ].map(s => (
+                    <div key={s.label} className="rounded-xl bg-white/80 border border-slate-200/70 py-2">
+                      <div className={`text-base font-bold ${s.cls}`}>{s.value}</div>
+                      <div className="text-[10px] font-semibold uppercase text-slate-400">{s.label}</div>
+                    </div>
+                  ))}
+                </div>
+                {sendResult.aborted && (
+                  <p className="text-[11px] font-semibold text-red-600">Stopped: {sendResult.aborted}</p>
+                )}
+                {failureReasons.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-bold text-slate-600">Why messages failed (from WhatsApp):</p>
+                    <ul className="space-y-1">
+                      {failureReasons.map(([reason, count]) => (
+                        <li key={reason} className="text-[11px] text-slate-600 bg-white/80 border border-slate-200/70 rounded-lg px-2.5 py-1.5">
+                          <span className="font-bold text-red-600">{count}×</span> {reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {sendResult.sent > 0 && (
+                  <p className="text-[11px] text-slate-500">
+                    "Sent" means WhatsApp accepted the message. A number that isn't on WhatsApp can still fail to deliver after this.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="pt-4">

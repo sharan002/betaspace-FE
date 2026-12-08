@@ -251,17 +251,17 @@ export const apiService = {
     message: string,
     campaignName: string,
     template?: { templateName: string; templateLanguage: string; bodyParams: string[] }
-  ): Promise<{ success: boolean; total: number; sent: number; failed: number; skippedExisting: number; message: string }> {
+  ): Promise<{ success: boolean; total: number; sent: number; failed: number; skippedExisting: number; message: string; failures: { userNumber: string; error: string }[] }> {
     const response = await fetch(`${BASE_URL}/leads/bulk-campaign`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify({ contacts, message, campaignName, ...(template || {}) }),
     });
 
-    if (!response.ok) throw new Error('Failed to send bulk campaign');
-
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
     const inner = result.data || {};
+
+    if (!response.ok) throw new Error(inner.error || result.message || 'Failed to send bulk campaign');
 
     return {
       success: !!result.success,
@@ -270,6 +270,7 @@ export const apiService = {
       failed: inner.failed ?? 0,
       skippedExisting: inner.skippedExisting ?? 0,
       message: inner.message ?? inner.error ?? 'Bulk campaign sent',
+      failures: Array.isArray(inner.failures) ? inner.failures : [],
     };
   },
 
