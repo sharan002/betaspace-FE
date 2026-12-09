@@ -251,7 +251,11 @@ export const apiService = {
     message: string,
     campaignName: string,
     template?: { templateName: string; templateLanguage: string; bodyParams: string[] }
-  ): Promise<{ success: boolean; total: number; sent: number; failed: number; skippedExisting: number; message: string; failures: { userNumber: string; error: string }[] }> {
+  ): Promise<{
+    success: boolean; total: number; sent: number; failed: number; skippedExisting: number; existingLeads: number; message: string;
+    failures: { userNumber: string; error: string }[];
+    sentMessages: { userNumber: string; userName: string; message: string; existingLead: boolean; sentAt: string }[];
+  }> {
     const response = await fetch(`${BASE_URL}/leads/bulk-campaign`, {
       method: 'POST',
       headers: getHeaders(),
@@ -269,8 +273,10 @@ export const apiService = {
       sent: inner.success ?? 0,
       failed: inner.failed ?? 0,
       skippedExisting: inner.skippedExisting ?? 0,
+      existingLeads: inner.existingLeads ?? 0,
       message: inner.message ?? inner.error ?? 'Bulk campaign sent',
       failures: Array.isArray(inner.failures) ? inner.failures : [],
+      sentMessages: Array.isArray(inner.sentMessages) ? inner.sentMessages : [],
     };
   },
 

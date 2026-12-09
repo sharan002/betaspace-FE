@@ -95,13 +95,21 @@ interface SendProgress {
   total: number;
 }
 
+interface SentMessage {
+  userNumber: string;
+  userName: string;
+  message: string;
+  existingLead: boolean;
+  sentAt: string;
+}
+
 interface SendResult {
   campaignName: string;
   total: number;
   sent: number;
   failed: number;
-  skippedExisting: number;
   failures: { userNumber: string; error: string }[];
+  sentMessages: SentMessage[];
   aborted?: string;
 }
 
@@ -216,7 +224,7 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
       ? { templateName: selectedTemplate.name, templateLanguage: selectedTemplate.language, bodyParams: templateValues }
       : undefined;
 
-    const totals: SendResult = { campaignName: name, total: contacts.length, sent: 0, failed: 0, skippedExisting: 0, failures: [] };
+    const totals: SendResult = { campaignName: name, total: contacts.length, sent: 0, failed: 0, failures: [], sentMessages: [] };
     setIsSending(true);
     setSendResult(null);
     setProgress({ processed: 0, total: contacts.length });
@@ -228,8 +236,8 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
           const result = await apiService.sendBulkCampaign(chunk, text, name, template);
           totals.sent += result.sent;
           totals.failed += result.failed;
-          totals.skippedExisting += result.skippedExisting;
           totals.failures.push(...result.failures);
+          totals.sentMessages.push(...result.sentMessages);
         } catch (err) {
           console.error('Bulk campaign chunk failed', err);
           // Stop here: the remaining contacts were never attempted.
@@ -241,7 +249,7 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
 
       setSendResult({ ...totals });
       // Keep the form filled when nothing went out, so the user can fix and retry.
-      if (totals.sent > 0 || totals.skippedExisting > 0) {
+      if (totals.sent > 0) {
         clearUpload();
         setMessage('');
         setSelectedTemplateId('');
@@ -278,7 +286,7 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
           <div>
             <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Bulk WhatsApp Campaign</h1>
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              Upload an Excel of new contacts, send a WhatsApp campaign, and they'll automatically become leads once they reply.
+              Upload an Excel of contacts and send a WhatsApp campaign to all of them. New contacts automatically become leads once they reply.
             </p>
           </div>
         </div>
@@ -476,7 +484,7 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
                   {[
                     { label: 'Sent', value: sendResult.sent, cls: 'text-[#15803d]' },
                     { label: 'Failed', value: sendResult.failed, cls: 'text-red-600' },
-                    { label: 'Already leads', value: sendResult.skippedExisting, cls: 'text-slate-600' },
+                    { label: 'To existing leads', value: sendResult.sentMessages.filter(m => m.existingLead).length, cls: 'text-slate-600' },
                     { label: 'Uploaded', value: sendResult.total, cls: 'text-slate-800' },
                   ].map(s => (
                     <div key={s.label} className="rounded-xl bg-white/80 border border-slate-200/70 py-2">
@@ -500,9 +508,31 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
                     </ul>
                   </div>
                 )}
+                {sendResult.sentMessages.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-bold text-slate-600">Messages sent ({sendResult.sentMessages.length}):</p>
+                    <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200/70 bg-white/80 divide-y divide-slate-100">
+                      {sendResult.sentMessages.map(m => (
+                        <div key={m.userNumber} className="px-3 py-2 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="text-[11px] text-slate-700 min-w-0 truncate">
+                              <span className="font-semibold">{m.userName && m.userName !== 'Unknown' ? m.userName : '-'}</span>
+                              <span className="text-slate-400"> · {m.userNumber}</span>
+                            </div>
+                            <span className={`shrink-0 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${m.existingLead ? 'bg-blue-50 text-blue-600 border border-blue-100' : 'bg-[#f0fdf4] text-[#15803d] border border-green-200/80'}`}>
+                              {m.existingLead ? 'Existing lead' : 'New contact'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 whitespace-pre-wrap break-words">{m.message}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {sendResult.sent > 0 && (
                   <p className="text-[11px] text-slate-500">
                     "Sent" means WhatsApp accepted the message. A number that isn't on WhatsApp can still fail to deliver after this.
+                    Messages to existing leads are also saved in that lead's chat history.
                   </p>
                 )}
               </div>
@@ -540,6 +570,7 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
                         <th className="text-left px-3 py-2 text-[10px] font-bold text-slate-400 uppercase">Name</th>
                         <th className="text-left px-3 py-2 text-[10px] font-bold text-slate-400 uppercase">Number</th>
                         <th className="text-left px-3 py-2 text-[10px] font-bold text-slate-400 uppercase">Campaign</th>
+                        <th className="text-left px-3 py-2 text-[10px] font-bold text-slate-400 uppercase">Message</th>
                         <th className="text-left px-3 py-2 text-[10px] font-bold text-slate-400 uppercase">Sent</th>
                         <th className="text-left px-3 py-2 text-[10px] font-bold text-slate-400 uppercase">Status</th>
                       </tr>
@@ -550,6 +581,9 @@ const BulkMsgView: React.FC<Props> = ({ currentUser, embedded = false }) => {
                           <td className="px-3 py-2 text-slate-700 text-[14px] font-semibold">{t.userName}</td>
                           <td className="px-3 py-2 text-slate-600">{t.userNumber}</td>
                           <td className="px-3 py-2 text-slate-600">{t.campaignName}</td>
+                          <td className="px-3 py-2 text-slate-600 text-[11px] max-w-xs">
+                            <p className="line-clamp-2 whitespace-pre-wrap break-words" title={t.message || ''}>{t.message || <span className="text-slate-300">-</span>}</p>
+                          </td>
                           <td className="px-3 py-2 text-slate-500 text-[11px]">{formatDate(t.sentAt)}</td>
                           <td className="px-3 py-2">
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${t.status === 'sent' ? 'bg-[#f0fdf4] dark:bg-green-950/50 text-[#15803d] dark:text-green-300 border border-green-200/80 dark:border-green-800' : 'bg-red-50 text-red-600'}`}>
